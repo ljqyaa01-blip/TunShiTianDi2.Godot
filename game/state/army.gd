@@ -842,6 +842,8 @@ func capacity() -> int:
 
 
 func available() -> int:
+	if preload("res://heji/cheats.gd").flag("free_tactics"):
+		return 999
 	return maxi(0, capacity() - state.spent)
 
 

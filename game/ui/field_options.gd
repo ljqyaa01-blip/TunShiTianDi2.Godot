@@ -26,6 +26,7 @@ enum Option {
 	HIT_SHAKE = 23,
 }
 enum TouchStyle { HIDDEN, DISC, CROSS }
+const Cheats = preload("res://heji/cheats.gd")
 const TOUCH_LABELS := ["隐藏", "圆盘", "十字键"]
 const GENERAL := [
 	Option.LANGUAGE,
@@ -50,7 +51,7 @@ const DISPLAY := [
 	Option.TOUCH_LAYOUT,
 ]
 const GAMEPLAY := [Option.ENCOUNTERS, Option.NOCLIP, Option.EXPERIENCE, Option.GOLD, Option.FAST_MARCH]
-const MULTIPLIERS := [0, 1, 4, 8]
+const MULTIPLIERS := [1, 3, 6, 9]
 
 
 static func _toggle(enabled: bool) -> String:
@@ -189,11 +190,16 @@ static func _adjust_preference(field, option: int, delta: int) -> void:
 			)
 		Option.ENCOUNTERS:
 			field.encounters = not field.encounters
+			Cheats.set_value("no_encounter", not field.encounters)
 		Option.NOCLIP:
 			host.noclip = not host.noclip
+			Cheats.set_value("noclip", host.noclip)
 		Option.FAST_MARCH:
 			field.fast_march = not field.fast_march
+			Cheats.set_value("fast_march", field.fast_march)
 		Option.EXPERIENCE:
 			field.xp_mult = _next_multiplier(field.xp_mult, delta)
+			Cheats.set_value("xp_mult", field.xp_mult)
 		Option.GOLD:
 			field.gold_mult = _next_multiplier(field.gold_mult, delta)
+			Cheats.set_value("gold_mult", field.gold_mult)

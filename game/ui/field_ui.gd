@@ -20,7 +20,10 @@ const TEXT_RATE := TextSpeed.RATE
 const RUSH_SPEED := 2.0
 const FAST_RUSH_SPEED := 4.0
 const PARTY_COMMANDS = ["部将", "队列", "装备", "道具", "谋略"]
-const COMMANDS = PARTY_COMMANDS + ["保存", "读取", "设置"]
+const COMMANDS = PARTY_COMMANDS + ["保存", "读取", "设置", "金手指", "返回选游戏"]
+const HejiCheats = preload("res://heji/cheats.gd")
+const HejiPanel = preload("res://heji/cheat_panel.gd")
+const HejiConfirm = preload("res://heji/confirm.gd")
 var packs := preload("res://game/ui/inventory.gd").new()
 var menu_pad := preload("res://game/ui/menu_pad.gd").new()
 var ui
@@ -109,6 +112,53 @@ var show_slots := false
 var prefs := "user://fc2_menu.cfg"
 
 
+func sync_cheats() -> void:
+	xp_mult = HejiCheats.mult("xp_mult")
+	gold_mult = HejiCheats.mult("gold_mult")
+	encounters = not HejiCheats.flag("no_encounter")
+	fast_march = HejiCheats.flag("fast_march")
+	if host:
+		host.noclip = HejiCheats.flag("noclip")
+	save_prefs()
+	queue_redraw()
+
+
+func _cheat_add_gold() -> void:
+	s.gold = mini(Army.GOLD_MAX, s.gold + 99999)
+	queue_redraw()
+
+
+func _cheat_heal() -> void:
+	for id in s.order + s.reserve:
+		if id != Army.LADY:
+			army.replenish(id)
+	s.spent = 0
+	s.flags.erase("fushui_lead")
+	update_walk()
+	queue_redraw()
+
+
+func open_cheats() -> void:
+	var panel = HejiPanel.new()
+	add_child(panel)
+	panel.open(2, {
+		"add_gold": _cheat_add_gold,
+		"heal": _cheat_heal,
+		"apply": sync_cheats,
+		"on_close": queue_redraw,
+	})
+
+
+func _return_launcher_now() -> void:
+	get_tree().change_scene_to_file("res://heji/launcher.tscn")
+
+
+func confirm_return_launcher() -> void:
+	var confirm = HejiConfirm.new()
+	add_child(confirm)
+	confirm.ask("返回选游戏？未保存的进度会丢失", _return_launcher_now, queue_redraw)
+
+
 func setup(front):
 	ui = front
 	host = ui.host
@@ -133,6 +183,7 @@ func setup(front):
 		prefs = SavePaths.preference("fc2_menu.cfg")
 		records.folder = SavePaths.records()
 		load_prefs()
+		sync_cheats()
 		refresh_slots()
 	if "--touch-controls" in OS.get_cmdline_user_args():
 		virtual_buttons = true
@@ -182,6 +233,7 @@ func _apply_prefs(cfg: ConfigFile):
 	):
 		get_window().mode = Window.MODE_FULLSCREEN
 	load_multipliers(cfg)
+	sync_cheats()
 	if ui.box.field != null:
 		ui.refresh_language()
 
@@ -622,6 +674,10 @@ func dispatch(i: int):
 		7:
 			open_settings()
 		8:
+			open_cheats()
+		9:
+			confirm_return_launcher()
+		10:
 			march_map.open(self)
 
 
@@ -1834,6 +1890,7 @@ func begin_combat(group: int, from_inn := false):
 	var scene: int = ui.wu.deploy() if ui.wu.is_event(group) else _deploy_local(group)
 	fight.xp_mult = xp_mult
 	fight.gold_mult = gold_mult
+	fight.one_hit = HejiCheats.flag("one_hit")
 	var event: String = ui.wu.wave if ui.wu.is_event(group) else ""
 	if event == "04" and ui.wu.drum_raid:
 		event = ""

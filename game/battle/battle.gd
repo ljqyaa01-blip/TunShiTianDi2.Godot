@@ -86,6 +86,7 @@ var near_trees := false
 ## 经验金钱倍率，由大地图设置注入；rewards() 保持原卡纯计算，只在结算时相乘。
 var xp_mult := 1
 var gold_mult := 1
+var one_hit := false
 var done := false
 
 
@@ -106,6 +107,11 @@ func encounter(party: Army, host) -> bool:
 	var tile: int = host.tile_flag(Vector2i(host.pos / 16))
 	var site: int = host.maps[host.index].source
 	var limit := Patrol.threshold(party.db.rules, site, tile, s.steps)
+	match preload("res://heji/cheats.gd").encounter_rate():
+		0:
+			limit = maxi(1, limit / 4) if limit > 0 else 0
+		2:
+			limit = mini(255, limit * 3)
 	return limit > 0 and Patrol.hit(limit, party.rng.randi())
 
 
@@ -758,6 +764,8 @@ func strike(
 			victim = attacker
 			redirected = true
 		var loss := physical(attacker, target, rand(32), attacker.crit)
+		if one_hit and attacker.side == 0 and target.side == 1:
+			loss = target.hp
 		cue = 0x1f + attacker.side + (2 if attacker.crit else 0)
 		attempts.append(strikes.size())
 		strikes.append(Vector2i(cue, mini(loss, target.hp)))
@@ -916,6 +924,8 @@ func spell_loss(caster: Dictionary, target: Dictionary, spell_id: int, count: in
 		recipient = caster
 		victim = caster
 	var loss := spell_damage(caster, spell_id, spell_variation(), count, recipient.hp)
+	if one_hit and caster.side == 0 and recipient.side == 1:
+		loss = recipient.hp
 	loss = mini(recipient.hp, loss)
 	var active := fielded(recipient)
 	set_hp(recipient, recipient.hp - loss, true)
