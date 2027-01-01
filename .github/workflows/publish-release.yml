@@ -1,0 +1,61 @@
+name: Publish test release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id containing the IPA artifact"
+        required: true
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v1.2.2-test"
+      title:
+        description: "Release title"
+        required: true
+        default: "吞食天地合集 1.2.2 测试版"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPA artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" --name TunShiTianDi-HeJi-ios-unsigned --dir artifact
+          ls -la artifact
+      - name: Create prerelease with IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          # ⚠️ 测试版，还未经过充分测试
+
+          这是 1.2.2 测试版，可能有问题。装之前请先备份好存档。
+
+          ## 这次改了什么
+
+          1. 修好「返回选游戏」：以前点了会直接退出游戏，现在两代都能正常回到选游戏画面。
+          2. 金手指页面重做：页面变大，跟游戏内菜单一样大；打开时音乐不停、游戏不暂停；摇杆、确定键、取消键、手指点都能用。
+          3. 作者原有的「游戏辅助」已删掉，它的功能金手指里都有，只留金手指一个入口。
+          4. 新增连发按键 A+ 和 B+：样子跟 A、B 一样，放在 A、B 正上方紧贴着，按住连发。
+          5. 选游戏封面换新：一代、二代各一张新封面。
+
+          ## 怎么装
+
+          下载下面的 `TunShiTianDi-HeJi-1.2.2-unsigned.ipa`，用自己的签名工具签名后安装。沿用第二代的身份，旧存档保留。
+          EOF
+          IPA=$(ls artifact/*.ipa)
+          echo "IPA: $IPA"
+          gh release create "${{ inputs.tag }}" "$IPA" \
+            --repo "${{ github.repository }}" \
+            --title "${{ inputs.title }}" \
+            --notes-file notes.md \
+            --prerelease
