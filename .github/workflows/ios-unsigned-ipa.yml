@@ -16,7 +16,8 @@ env:
   GODOT_RELEASE: "4.8-stable"
   GODOT_BASE_URL: "https://github.com/godotengine/godot-builds/releases/download/4.8-stable"
   # SHA-512 from the official Godot 4.8-stable SHA512-SUMS.txt.
-  GODOT_MACOS_SHA512: "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
+  GODOT_MACOS_ARM64_SHA512: "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
+  GODOT_MACOS_X86_64_SHA512: "17bfb243272f764d2b29e3748f102ea9a4115b8f2dd40d88b951415b996d158b70dd79f9df3236bab06084ae06123e5374b098a4f84e6b070904f17c9e9eb5f8"
   GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
   PRESET_NAME: "iOS HeJi 1.2.2"
   EXPORT_IPA: "build/ios/TunShiTianDi2.ipa"
@@ -58,9 +59,13 @@ jobs:
           TEMPLATES_DIR="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           mkdir -p "$GODOT_HOME" "$TEMPLATES_DIR"
           if [ ! -x "$GODOT_BIN" ]; then
+            case "$(uname -m)" in
+              arm64) GODOT_ARCH=arm64; GODOT_SHA="$GODOT_MACOS_ARM64_SHA512" ;;
+              *) GODOT_ARCH=x86_64; GODOT_SHA="$GODOT_MACOS_X86_64_SHA512" ;;
+            esac
             curl -fL --retry 3 -o "$RUNNER_TEMP/godot_macos.zip" \
-              "$GODOT_BASE_URL/Godot_v4.8-stable_macos.arm64.zip"
-            echo "$GODOT_MACOS_SHA512  $RUNNER_TEMP/godot_macos.zip" | shasum -a 512 -c -
+              "$GODOT_BASE_URL/Godot_v4.8-stable_macos.$GODOT_ARCH.zip"
+            echo "$GODOT_SHA  $RUNNER_TEMP/godot_macos.zip" | shasum -a 512 -c -
             unzip -q "$RUNNER_TEMP/godot_macos.zip" -d "$GODOT_HOME"
           fi
           if [ ! -f "$TEMPLATES_DIR/ios.zip" ]; then
