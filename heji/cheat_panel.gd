@@ -340,7 +340,7 @@ func _process(delta: float) -> void:
 
 func _over_virtual_keys(point: Vector2) -> bool:
 	# 摇杆和 A/B 在画面下角，那里的触点交给虚拟按键，不当面板点选。
-	var local := _root.get_global_transform().affine_inverse() * point
+	var local: Vector2 = _root.get_global_transform().affine_inverse() * point
 	return local.distance_to(Vector2(130, 500)) < 150.0 \
 			or local.distance_to(Vector2(1200, 450)) < 110.0 \
 			or local.distance_to(Vector2(1100, 540)) < 110.0

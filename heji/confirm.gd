@@ -157,7 +157,7 @@ func _input(event: InputEvent) -> void:
 	if _done:
 		return
 	if event is InputEventScreenTouch and event.pressed:
-		var local := _root.get_global_transform().affine_inverse() * event.position
+		var local: Vector2 = _root.get_global_transform().affine_inverse() * event.position
 		if local.distance_to(Vector2(130, 500)) < 150.0 \
 				or local.distance_to(Vector2(1200, 450)) < 110.0 \
 				or local.distance_to(Vector2(1100, 540)) < 110.0:
