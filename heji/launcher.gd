@@ -2,7 +2,7 @@ extends Control
 ## 合集选游戏画面：左右双卡片，手指直点 + 摇杆/键盘选择。
 ## 进一代走 gen1/boot，进二代走二代原启动场景；两代菜单里可返回这里。
 
-const Panel = preload("res://heji/cheat_panel.gd")
+const CheatPanel = preload("res://heji/cheat_panel.gd")
 const FONT_PATH := "res://assets/fonts/pixel_hans.ttf"
 const BOARD_PATH := "res://assets/ui/board.png"
 const GEN1_SCENE := "res://gen1/game/main/boot.tscn"
@@ -28,6 +28,7 @@ func _ready() -> void:
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 	_highlight()
+	_start_music()
 
 
 func _fit() -> void:
@@ -153,7 +154,7 @@ func _open_cheats() -> void:
 	if _panel_open:
 		return
 	_panel_open = true
-	var panel = Panel.new()
+	var panel = CheatPanel.new()
 	add_child(panel)
 	panel.open(0, {"on_close": func() -> void: _panel_open = false})
 
@@ -187,3 +188,16 @@ func _input(event: InputEvent) -> void:
 				_highlight()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J:
 				_enter(_sel)
+
+
+func _start_music() -> void:
+	# 选游戏画面放二代标题曲。返回选游戏时二代的音乐节点还在根上，
+	# 直接复用它换回标题曲，避免两首叠在一起；首次打开则新建一个
+	# 挂在自己身上，进游戏换场景时自动停掉，不和游戏里的音乐打架。
+	var existing = get_tree().root.get_node_or_null("Music")
+	if existing != null and existing.has_method("audition"):
+		existing.audition(0)
+		return
+	var music = preload("res://game/audio/music.tscn").instantiate()
+	add_child(music)
+	music.audition(0)
