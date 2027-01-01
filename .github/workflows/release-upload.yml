@@ -1,0 +1,30 @@
+name: 上传测试版安装包
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: 打包产物编号
+        required: true
+        default: "18402319916"
+      tag:
+        description: 发布标记
+        required: true
+        default: "v1.2.1-test"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载打包产物并上传到发布页
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/artifacts/${{ inputs.artifact_id }}/zip" > artifact.zip
+          unzip -o artifact.zip
+          ls -lh
+          gh release upload "${{ inputs.tag }}" TunShiTianDi-HeJi-1.2.1-unsigned.ipa --clobber --repo "${{ github.repository }}"
