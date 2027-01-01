@@ -1,0 +1,61 @@
+[gd_scene load_steps=13 format=3 uid="uid://c1main0scene0"]
+
+[ext_resource type="Script" path="res://gen1/game/main/game_application.gd" id="1_app"]
+[ext_resource type="PackedScene" path="res://gen1/game/world/world.tscn" id="4_world"]
+[ext_resource type="PackedScene" path="res://gen1/game/battle/battle.tscn" id="5_battle"]
+[ext_resource type="PackedScene" path="res://gen1/game/title/title.tscn" id="7_title"]
+[ext_resource type="PackedScene" path="res://gen1/game/ending/ending.tscn" id="8_ending"]
+[ext_resource type="PackedScene" path="res://gen1/game/title/opening.tscn" id="10_opening"]
+[ext_resource type="PackedScene" path="res://gen1/game/ui/ui_scene.tscn" id="6_ui"]
+[ext_resource type="PackedScene" path="res://gen1/game/rendering/transition.tscn" id="9_transition"]
+[ext_resource type="Script" path="res://gen1/game/audio/game_audio.gd" id="3_audio"]
+[ext_resource type="PackedScene" path="res://gen1/game/ui/touch_controls.tscn" id="11_touch"]
+[ext_resource type="Shader" path="res://gen1/game/rendering/crt.gdshader" id="12_crt"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_crt"]
+shader = ExtResource("12_crt")
+
+[node name="Main" type="Node"]
+script = ExtResource("1_app")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="WorldScene" parent="." instance=ExtResource("4_world")]
+
+[node name="BattleScene" parent="." instance=ExtResource("5_battle")]
+
+[node name="TitleScene" parent="." instance=ExtResource("7_title")]
+
+[node name="EndingScene" parent="." instance=ExtResource("8_ending")]
+
+[node name="OpeningScene" parent="." instance=ExtResource("10_opening")]
+
+[node name="UiControls" parent="." instance=ExtResource("6_ui")]
+
+[node name="TransitionLayer" parent="." instance=ExtResource("9_transition")]
+
+[node name="CrtLayer" type="CanvasLayer" parent="."]
+layer = 16
+visible = false
+
+[node name="Filter" type="ColorRect" parent="CrtLayer"]
+material = SubResource("ShaderMaterial_crt")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("3_audio")
+
+[node name="TouchControls" parent="." node_paths=PackedStringArray("menu_panel") instance=ExtResource("11_touch")]
+menu_panel = NodePath("../UiControls/Menu")
