@@ -1,0 +1,163 @@
+name: iOS unsigned IPA (self-sign)
+
+# Build an unsigned iOS IPA of the Godot 4.8 project for the owner's own
+# self-signing. Manual trigger only. This workflow belongs in a standalone
+# fork / standalone repository of Quantum-Links/TunShiTianDi2.Godot.
+# It must NOT be added to the owner's nes-ios-collection repository.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE: "4.8-stable"
+  GODOT_BASE_URL: "https://github.com/godotengine/godot-builds/releases/download/4.8-stable"
+  # SHA-512 from the official Godot 4.8-stable SHA512-SUMS.txt.
+  GODOT_MACOS_SHA512: "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
+  GODOT_TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
+  PRESET_NAME: "iOS 1.1.2"
+  EXPORT_IPA: "build/ios/TunShiTianDi2.ipa"
+  XCODE_PROJECT: "build/ios/TunShiTianDi2.xcodeproj"
+  XCODE_SCHEME: "TunShiTianDi2"
+
+jobs:
+  build-ios:
+    # macos-26 (Apple Silicon) ships Xcode 26.x by default, matching the
+    # Godot 4.8-stable era. Do not use macos-latest: it moves over time.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26 and show versions
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.6.app
+          fi
+          xcodebuild -version
+          sw_vers
+          uname -m
+
+      - name: Cache Godot editor and export templates
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-4.8
+          key: godot-4.8-stable-macos-arm64-templates-v1
+
+      - name: Install Godot 4.8-stable and export templates
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$HOME/godot-4.8"
+          GODOT_BIN="$GODOT_HOME/Godot.app/Contents/MacOS/Godot"
+          TEMPLATES_DIR="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          mkdir -p "$GODOT_HOME" "$TEMPLATES_DIR"
+          if [ ! -x "$GODOT_BIN" ]; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/godot_macos.zip" \
+              "$GODOT_BASE_URL/Godot_v4.8-stable_macos.arm64.zip"
+            echo "$GODOT_MACOS_SHA512  $RUNNER_TEMP/godot_macos.zip" | shasum -a 512 -c -
+            unzip -q "$RUNNER_TEMP/godot_macos.zip" -d "$GODOT_HOME"
+          fi
+          if [ ! -f "$TEMPLATES_DIR/ios.zip" ]; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/templates.tpz" \
+              "$GODOT_BASE_URL/Godot_v4.8-stable_export_templates.tpz"
+            echo "$GODOT_TEMPLATES_SHA512  $RUNNER_TEMP/templates.tpz" | shasum -a 512 -c -
+            unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpz"
+            cp -R "$RUNNER_TEMP/tpz/templates/." "$TEMPLATES_DIR/"
+          fi
+          ls "$TEMPLATES_DIR" | head -30
+          "$GODOT_BIN" --version
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+
+      - name: Append iOS export preset (Windows/Android presets untouched)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, pathlib
+          presets = pathlib.Path("export_presets.cfg")
+          text = presets.read_text(encoding="utf-8")
+          if 'name="iOS 1.1.2"' in text:
+              print("iOS preset already present, leaving file unchanged")
+              raise SystemExit(0)
+          # Reuse the author's include/exclude filters from the Android preset
+          # so non-resource data files are exported exactly as configured.
+          android = re.search(r"\[preset\.1\](.*?)(?=\n\[preset\.1\.options\])", text, re.S)
+          if not android:
+              raise SystemExit("Android preset (preset.1) not found")
+          filters = {}
+          for key in ("include_filter", "exclude_filter"):
+              m = re.search(rf'^{key}="(.*)"$', android.group(1), re.M)
+              if not m:
+                  raise SystemExit(f"{key} not found in Android preset")
+              filters[key] = m.group(1)
+          block = pathlib.Path("ios/export_presets.ios-append.cfg").read_text(encoding="utf-8")
+          for key, value in filters.items():
+              block = block.replace(f'{key}=""', f'{key}="{value}"', 1)
+          presets.write_text(text.rstrip() + "\n\n" + block, encoding="utf-8")
+          print("iOS preset appended with author's filters:", filters)
+          PY
+          grep -n 'name=' export_presets.cfg
+
+      - name: Import project (author's documented step)
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --import --path .
+
+      - name: Export iOS Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p build/ios
+          "$GODOT_BIN" --headless --path . --export-release "$PRESET_NAME" "$EXPORT_IPA"
+          ls -la build/ios
+          test -d "$XCODE_PROJECT"
+
+      - name: Build unsigned .app with xcodebuild
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)"
+          echo "APP_PATH=$APP_PATH"
+          test -n "$APP_PATH"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist"
+          echo "--- .app contents (top level) ---"
+          ls -la "$APP_PATH"
+          echo "--- pck files ---"
+          find "$APP_PATH" -name '*.pck' -print
+          test -n "$(find "$APP_PATH" -name '*.pck' -print -quit)"
+          rm -rf build/Payload build/TunShiTianDi2-1.1.2-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -qry TunShiTianDi2-1.1.2-unsigned.ipa Payload)
+          shasum -a 256 build/TunShiTianDi2-1.1.2-unsigned.ipa | tee build/TunShiTianDi2-1.1.2-unsigned.ipa.sha256
+          ls -lh build/TunShiTianDi2-1.1.2-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TunShiTianDi2-1.1.2-ios-unsigned
+          path: |
+            build/TunShiTianDi2-1.1.2-unsigned.ipa
+            build/TunShiTianDi2-1.1.2-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14
