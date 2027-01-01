@@ -2,9 +2,12 @@ class_name TouchControls
 extends CanvasLayer
 ## 常驻于转场和游戏场景之上。每个触点只管理自己的键，动作由原有的 Input Map 采样。
 
-const ACTIONS := [&"move_up", &"move_right", &"move_down", &"move_left", &"fc_confirm", &"fc_cancel"]
+const ACTIONS := [&"move_up", &"move_right", &"move_down", &"move_left", &"fc_confirm", &"fc_cancel", &"fc_confirm", &"fc_cancel"]
 const A := 4
 const B := 5
+const A_PLUS := 6
+const B_PLUS := 7
+const TURBO_INTERVAL := 0.035
 const NONE := -1
 const MOUSE := -2
 const BACK := -3
@@ -36,7 +39,7 @@ static var active_visible := false
 @onready var _arrow: Control = $SlideArrow
 @onready var _keys: Array[Control] = [
 	$DirectionPad/Up, $DirectionPad/Right, $DirectionPad/Down, $DirectionPad/Left,
-	$Confirm, $Cancel,
+	$Confirm, $Cancel, $ConfirmPlus, $CancelPlus,
 ]
 var _fingers: Dictionary[int, int] = {}
 var _down := 0
@@ -44,6 +47,8 @@ var _pulse := 0
 var _unit := 1.0
 var _pad_unit := 1.0
 var _restore_touches: Array[int] = []
+var _turbo := {A_PLUS: 0.0, B_PLUS: 0.0}
+var _turbo_phase := {A_PLUS: false, B_PLUS: false}
 # The finger that steers by sliding, where it is, the point its travel is measured from, and the time since it last turned.
 var _slider := NONE
 var _slide_point := Vector2.ZERO
@@ -79,6 +84,8 @@ func _update_menu_contrast() -> void:
 	var swap := GameplaySettings.swap_touch_ab()
 	$Confirm/Legend.self_modulate.a = 0.24 if reading and swap else 1.0
 	$Cancel/Legend.self_modulate.a = 0.24 if reading and not swap else 1.0
+	$ConfirmPlus/Legend.self_modulate.a = 0.24 if reading and swap else 1.0
+	$CancelPlus/Legend.self_modulate.a = 0.24 if reading and not swap else 1.0
 
 
 func should_show() -> bool:
@@ -164,12 +171,20 @@ func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	var swap := GameplaySettings.swap_touch_ab()
 	_place($Confirm, lower if swap else upper, _unit)
 	_place($Cancel, upper if swap else lower, _unit)
+	_place_plus($ConfirmPlus, $Confirm)
+	_place_plus($CancelPlus, $Cancel)
 	_arrow.scale = Vector2.ONE * (_unit * VISUAL_SCALE)
 
 
 func _place(node: Control, center: Vector2, unit: float) -> void:
 	node.scale = Vector2.ONE * (unit * VISUAL_SCALE)
 	node.position = center - node.size * 0.5 * node.scale
+
+
+# A+/B+ 样子和 A/B 一模一样，紧贴在正上方。
+func _place_plus(node: Control, base: Control) -> void:
+	node.scale = base.scale
+	node.position = base.position + Vector2(0, -base.size.y * base.scale.y)
 
 
 func _center(node: Control) -> Vector2:
@@ -187,7 +202,7 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 		if absf(offset.x) > absf(offset.y):
 			return 1 if offset.x > 0.0 else 3
 		return 2 if offset.y > 0.0 else 0
-	for button in [A, B]:
+	for button in [A_PLUS, B_PLUS, A, B]:
 		if point.distance_to(_center(_keys[button])) <= KEY_RADIUS * 1.22 * _unit:
 			return button
 	return NONE
@@ -305,6 +320,9 @@ func _change(id: int, key: int) -> void:
 	if key != NONE:
 		_pulse |= 1 << key
 		set_process(true)
+	if key >= A_PLUS:
+		_turbo[key] = TURBO_INTERVAL
+		_turbo_phase[key] = false
 	_sync()
 
 
@@ -338,7 +356,10 @@ func _sync() -> void:
 			Input.action_press(ACTIONS[i])
 			_keys[i].modulate = HELD_COLOR
 		else:
-			Input.action_release(ACTIONS[i])
+			# A 还按着时松开 A+，不能把确认键一起松掉（B 同理）。
+			var base := A if i == A_PLUS else (B if i == B_PLUS else -1)
+			if base < 0 or not (mask & (1 << base)):
+				Input.action_release(ACTIONS[i])
 			_keys[i].modulate = IDLE_COLOR
 
 
@@ -348,10 +369,27 @@ func _process(delta: float) -> void:
 	_slide_time += delta
 	_slid_on_map = _slid_on_map or _on_map()
 	_sync()
+	# A+/B+ 按住连发：松开一拍再按下，游戏每拍都收到一次新按键。
+	var turbo_held := false
+	for button in [A_PLUS, B_PLUS]:
+		if _down & (1 << button):
+			turbo_held = true
+			_turbo[button] -= delta
+			if _turbo[button] <= 0.0:
+				_turbo[button] = TURBO_INTERVAL
+				_turbo_phase[button] = not _turbo_phase[button]
+				if _turbo_phase[button]:
+					Input.action_release(ACTIONS[button])
+				else:
+					Input.action_press(ACTIONS[button])
+		elif _turbo_phase[button]:
+			_turbo_phase[button] = false
+			if _down & (1 << (A if button == A_PLUS else B)):
+				Input.action_press(ACTIONS[button])
 	var steering: bool = _fingers.get(_slider, NONE) != NONE
 	if steering:
 		_anchor = _anchor.move_toward(_slide_point, DRIFT * _unit * delta)
-	set_process(steering)
+	set_process(steering or turbo_held)
 
 
 func _clear() -> void:

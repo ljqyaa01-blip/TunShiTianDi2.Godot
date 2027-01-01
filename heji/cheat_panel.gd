@@ -1,19 +1,17 @@
 extends CanvasLayer
-## 合集金手指面板：两代共用同一套样子，手指直点 + 摇杆/键盘选择。
-## 用法：var panel = preload("res://heji/cheat_panel.gd").new()
-##       add_child(panel); panel.open(game, callbacks)
+## 合集金手指面板：两代共用，沿用作者原版边框（board.png）和点阵字体，
+## 大小按游戏菜单的 1280×720 画布等比缩放，手指直点 + 虚拟摇杆/A/B 都能用。
+## 打开时不暂停游戏：音乐照常放，游戏本体输入由 overlay_open 拦住。
 ## game: 1=一代 2=二代 0=选游戏画面（金钱/恢复不可用）
-## callbacks: {"add_gold": Callable, "heal": Callable, "apply": Callable}
-## apply 在任意设置改动后调用，由各代把设置同步进自己原有系统。
 
 const Cheats = preload("res://heji/cheats.gd")
 const FONT_PATH := "res://assets/fonts/pixel_hans.ttf"
 const BOARD_PATH := "res://assets/ui/board.png"
+const CURSOR_PATH := "res://assets/ui/cursor.png"
 
-const NAVY := Color(0.05, 0.06, 0.14, 0.97)
 const GOLD := Color(0.85, 0.70, 0.35)
 const GOLD_LIGHT := Color(0.94, 0.84, 0.59)
-const INK := Color(0.13, 0.14, 0.22)
+const INK := Color(0.10, 0.11, 0.20, 0.92)
 const WHITE := Color(0.95, 0.94, 0.90)
 const DIM := Color(0.62, 0.63, 0.68)
 
@@ -21,23 +19,38 @@ var _game := 0
 var _callbacks := {}
 var _font: FontFile
 var _root: Control
-var _rows: Array = [] # {kind, key, buttons:[Button], values:[]}
+var _rows: Array = []
+var _row_nodes: Array = []
+var _cursors: Array = []
 var _sel_row := 0
 var _sel_col := 0
 var _closed := false
 var _back_btn: Button
+var _repeat := 0.0
+var _held_dir := ""
 
 
 func open(game: int, callbacks: Dictionary) -> void:
 	_game = game
 	_callbacks = callbacks
 	layer = 64
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().paused = true
+	add_to_group("heji_overlay")
+	Cheats.overlay_open = true
 	_font = load(FONT_PATH)
 	_build()
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	_refresh()
 	_highlight()
+
+
+func _fit() -> void:
+	if not is_instance_valid(_root):
+		return
+	var view := get_viewport().get_visible_rect().size
+	var k := minf(view.x / 1280.0, view.y / 720.0)
+	_root.scale = Vector2.ONE * k
+	_root.position = (view - Vector2(1280, 720) * k) * 0.5
 
 
 func _style(bg: Color, border: Color, width := 2) -> StyleBoxFlat:
@@ -46,7 +59,7 @@ func _style(bg: Color, border: Color, width := 2) -> StyleBoxFlat:
 	s.border_color = border
 	s.set_border_width_all(width)
 	s.set_corner_radius_all(6)
-	s.set_content_margin_all(6)
+	s.set_content_margin_all(4)
 	return s
 
 
@@ -60,7 +73,7 @@ func _label(text: String, size: int, color := WHITE) -> Label:
 	return l
 
 
-func _button(text: String, size := 30) -> Button:
+func _button(text: String, size := 28) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_override("font", _font)
@@ -78,48 +91,47 @@ func _button(text: String, size := 30) -> Button:
 
 
 func _build() -> void:
-	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0, 0, 0, 0.45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
-	var view := get_viewport().get_visible_rect().size
-	var panel_w := minf(980.0, view.x - 40.0)
-	var row_h := 52.0
+	add_child(dim)
+	_root = Control.new()
+	_root.size = Vector2(1280, 720)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
 	var defs := _row_defs()
-	var panel_h := 120.0 + defs.size() * (row_h + 3.0) + 64.0
+	var row_h := 42.0
 	var panel := PanelContainer.new()
-	panel.position = Vector2((view.x - panel_w) * 0.5, maxf(10.0, (view.y - panel_h) * 0.5))
-	panel.size = Vector2(panel_w, panel_h)
+	panel.position = Vector2(50, 24)
+	panel.size = Vector2(1180, 672)
 	var board := StyleBoxTexture.new()
 	board.texture = load(BOARD_PATH)
 	board.set_texture_margin_all(18)
-	board.set_content_margin_all(28)
+	board.set_content_margin_all(30)
 	panel.add_theme_stylebox_override("panel", board)
 	_root.add_child(panel)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 7)
+	vbox.add_theme_constant_override("separation", 5)
 	panel.add_child(vbox)
 	var head := HBoxContainer.new()
-	var back := _button("← 返回", 28)
-	back.custom_minimum_size = Vector2(150, 48)
+	var back := _button("← 返回", 26)
+	back.custom_minimum_size = Vector2(150, 46)
 	back.pressed.connect(close)
 	_back_btn = back
 	head.add_child(back)
-	var title := _label("金手指", 44, GOLD_LIGHT)
+	var title := _label("金手指", 42, GOLD_LIGHT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_child(title)
-	var gen := _label({0: "", 1: "第一代", 2: "第二代"}[_game], 28, DIM)
-	gen.custom_minimum_size = Vector2(150, 48)
+	var gen := _label({0: "", 1: "第一代", 2: "第二代"}[_game], 26, DIM)
+	gen.custom_minimum_size = Vector2(150, 46)
 	gen.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	gen.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(gen)
 	vbox.add_child(head)
 	for def in defs:
 		vbox.add_child(_build_row(def, row_h))
-	var foot := _label("手指点选 · 摇杆上下左右移动 · 确认键切换 · 返回键关闭", 22, DIM)
+	var foot := _label("摇杆上下左右移动 · A 确认 · B 返回 · 手指也能点", 22, DIM)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(foot)
 
@@ -147,20 +159,29 @@ func _row_defs() -> Array:
 
 func _build_row(def: Dictionary, row_h: float) -> Control:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = row_h - 4
+	row.custom_minimum_size.y = row_h
 	row.add_theme_constant_override("separation", 10)
-	var name := _label(def.name, 32)
-	name.custom_minimum_size = Vector2(300, row_h - 4)
+	var cursor := TextureRect.new()
+	cursor.texture = load(CURSOR_PATH)
+	cursor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cursor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cursor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	cursor.custom_minimum_size = Vector2(34, row_h)
+	cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(cursor)
+	_cursors.append(cursor)
+	var name := _label(def.name, 31)
+	name.custom_minimum_size = Vector2(290, row_h)
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(name)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	var entry := {"def": def, "buttons": []}
+	var entry := {"def": def, "buttons": [], "name_label": name}
 	match def.kind:
 		"action":
 			var b := _button(def.text)
-			b.custom_minimum_size = Vector2(230, row_h - 6)
+			b.custom_minimum_size = Vector2(240, row_h - 4)
 			b.disabled = _game == 0 or not _callbacks.has(def.key)
 			if b.disabled and _game == 0:
 				b.text = "进游戏后可用"
@@ -170,25 +191,26 @@ func _build_row(def: Dictionary, row_h: float) -> Control:
 			entry.buttons.append(b)
 		"toggle":
 			var b := _button("关")
-			b.custom_minimum_size = Vector2(230, row_h - 6)
+			b.custom_minimum_size = Vector2(240, row_h - 4)
 			b.pressed.connect(_on_toggle.bind(def.key))
 			row.add_child(b)
 			entry.buttons.append(b)
 		"mult":
 			for v in Cheats.MULTS:
 				var b := _button("×%d" % v)
-				b.custom_minimum_size = Vector2(112, row_h - 6)
+				b.custom_minimum_size = Vector2(118, row_h - 4)
 				b.pressed.connect(_on_set.bind(def.key, v))
 				row.add_child(b)
 				entry.buttons.append(b)
 		"choice":
 			for i in def.values.size():
 				var b := _button(def.texts[i])
-				b.custom_minimum_size = Vector2(150, row_h - 6)
+				b.custom_minimum_size = Vector2(158, row_h - 4)
 				b.pressed.connect(_on_set.bind(def.key, def.values[i]))
 				row.add_child(b)
 				entry.buttons.append(b)
 	_rows.append(entry)
+	_row_nodes.append(row)
 	return row
 
 
@@ -223,10 +245,7 @@ func _refresh() -> void:
 				var on := Cheats.flag(def.key)
 				var b: Button = entry.buttons[0]
 				b.text = "开" if on else "关"
-				b.add_theme_stylebox_override("normal",
-						_style(Color(0.35, 0.27, 0.10) if on else INK,
-								GOLD if on else Color(0.35, 0.36, 0.45),
-								3 if on else 2))
+				_mark(b, on)
 			"mult":
 				var cur := Cheats.mult(def.key)
 				for i in entry.buttons.size():
@@ -246,15 +265,93 @@ func _mark(b: Button, on: bool) -> void:
 
 func _highlight() -> void:
 	for r in _rows.size():
+		_cursors[r].modulate = Color.WHITE if r == _sel_row else Color(1, 1, 1, 0)
+		_rows[r].name_label.add_theme_color_override("font_color",
+				GOLD_LIGHT if r == _sel_row else WHITE)
 		for c in _rows[r].buttons.size():
 			var b: Button = _rows[r].buttons[c]
-			b.modulate = Color(1.25, 1.25, 1.25) if r == _sel_row and c == _sel_col else Color.WHITE
+			b.modulate = Color(1.3, 1.25, 1.1) if r == _sel_row and c == _sel_col else Color.WHITE
+
+
+func _move(dr: int, dc: int) -> void:
+	if dr != 0:
+		_sel_row = wrapi(_sel_row + dr, 0, _rows.size())
+		_sel_col = mini(_sel_col, _rows[_sel_row].buttons.size() - 1)
+	if dc != 0:
+		_sel_col = wrapi(_sel_col + dc, 0, _rows[_sel_row].buttons.size())
+	_highlight()
+
+
+func _confirm() -> void:
+	var b: Button = _rows[_sel_row].buttons[_sel_col]
+	if not b.disabled:
+		b.pressed.emit()
+
+
+## 二代虚拟摇杆/A/B 和键盘都经这里进来（front.handle 转交）。
+func handle_key(event: InputEvent) -> void:
+	if _closed or not event is InputEventKey or not event.pressed:
+		return
+	match event.keycode:
+		KEY_UP, KEY_W:
+			_move(-1, 0)
+		KEY_DOWN, KEY_S:
+			_move(1, 0)
+		KEY_LEFT, KEY_A:
+			if not event.echo:
+				_move(0, -1)
+		KEY_RIGHT, KEY_D:
+			if not event.echo:
+				_move(0, 1)
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J:
+			if not event.echo:
+				_confirm()
+		KEY_ESCAPE, KEY_X, KEY_K:
+			if not event.echo:
+				close()
+
+
+func _process(delta: float) -> void:
+	# 一代虚拟摇杆/A/B 走 Input 动作，这里轮询；按住方向连走。
+	if _closed or _game != 1:
+		return
+	var dirs := {"move_up": Vector2i(-1, 0), "move_down": Vector2i(1, 0),
+			"move_left": Vector2i(0, -1), "move_right": Vector2i(0, 1)}
+	var now := ""
+	for action in dirs:
+		if Input.is_action_pressed(action):
+			now = action
+			break
+	if now != _held_dir:
+		_held_dir = now
+		_repeat = 0.36
+		if now != "":
+			_move(dirs[now].x, dirs[now].y)
+	elif now != "":
+		_repeat -= delta
+		if _repeat <= 0.0:
+			_repeat = 0.12
+			_move(dirs[now].x, dirs[now].y)
+	if Input.is_action_just_pressed("fc_confirm"):
+		_confirm()
+	if Input.is_action_just_pressed("fc_cancel"):
+		close()
+
+
+func _over_virtual_keys(point: Vector2) -> bool:
+	# 摇杆和 A/B 在画面下角，那里的触点交给虚拟按键，不当面板点选。
+	var local := _root.get_global_transform().affine_inverse() * point
+	return local.distance_to(Vector2(130, 500)) < 150.0 \
+			or local.distance_to(Vector2(1200, 450)) < 110.0 \
+			or local.distance_to(Vector2(1100, 540)) < 110.0
 
 
 func _input(event: InputEvent) -> void:
 	if _closed:
 		return
 	if event is InputEventScreenTouch and event.pressed:
+		if _over_virtual_keys(event.position):
+			return
 		if _back_btn and _back_btn.get_global_rect().has_point(event.position):
 			close()
 			get_viewport().set_input_as_handled()
@@ -269,40 +366,19 @@ func _input(event: InputEvent) -> void:
 					b.pressed.emit()
 					get_viewport().set_input_as_handled()
 					return
-		# 点面板外不关闭，防止误触；返回按钮在左上角
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var handled := true
-		match event.keycode:
-			KEY_UP, KEY_W:
-				_sel_row = wrapi(_sel_row - 1, 0, _rows.size())
-				_sel_col = mini(_sel_col, _rows[_sel_row].buttons.size() - 1)
-			KEY_DOWN, KEY_S:
-				_sel_row = wrapi(_sel_row + 1, 0, _rows.size())
-				_sel_col = mini(_sel_col, _rows[_sel_row].buttons.size() - 1)
-			KEY_LEFT, KEY_A:
-				_sel_col = wrapi(_sel_col - 1, 0, _rows[_sel_row].buttons.size())
-			KEY_RIGHT, KEY_D:
-				_sel_col = wrapi(_sel_col + 1, 0, _rows[_sel_row].buttons.size())
-			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J:
-				var b: Button = _rows[_sel_row].buttons[_sel_col]
-				if not b.disabled:
-					b.pressed.emit()
-			KEY_ESCAPE, KEY_X, KEY_K:
-				close()
-			_:
-				handled = false
-		if handled:
-			_highlight()
-			get_viewport().set_input_as_handled()
+	# 一代键盘已并入动作轮询；二代键盘经 front.handle 转交；
+	# 选游戏画面没有游戏本体，这里直接收键盘。
+	if _game == 0:
+		handle_key(event)
 
 
 func close() -> void:
 	if _closed:
 		return
 	_closed = true
-	get_tree().paused = false
+	Cheats.overlay_open = false
 	if _callbacks.has("on_close"):
 		_callbacks.on_close.call()
 	queue_free()

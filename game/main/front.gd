@@ -756,6 +756,11 @@ func _handle_approach(event: InputEvent) -> void:
 
 
 func handle(event: InputEvent, virtual := false) -> bool:
+	if preload("res://heji/cheats.gd").overlay_open:
+		for overlay in get_tree().get_nodes_in_group("heji_overlay"):
+			if overlay.has_method("handle_key"):
+				overlay.handle_key(event)
+		return true
 	if mode == Mode.ENDING:
 		return true
 	if not virtual:

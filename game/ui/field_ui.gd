@@ -68,9 +68,9 @@ const MenuInput = preload("res://game/ui/field_input.gd")
 const Options = preload("res://game/ui/field_options.gd")
 const Layout = preload("res://game/ui/view_layout.gd")
 const DISPLAY_OPTIONS := Options.DISPLAY
-const CONFIG_DIFFICULTY := 4
-const CONFIG_ROWS := ["常用设置", "画面设置", "游戏辅助", "按键映射", "游戏难度", "返回标题界面"]
-const CONFIG_HELP := ["语言、文字、音量、音乐、按键记忆", "字体、CRT 滤镜、视角、全屏等", "随机遇敌、穿墙、倍率、双倍行军", "键盘、手柄", "", "返回标题，保留当前进度"]
+const CONFIG_DIFFICULTY := 3
+const CONFIG_ROWS := ["常用设置", "画面设置", "按键映射", "游戏难度", "返回标题界面"]
+const CONFIG_HELP := ["语言、文字、音量、音乐、按键记忆", "字体、CRT 滤镜、视角、全屏等", "键盘、手柄", "", "返回标题，保留当前进度"]
 const DEFAULT_KEYS := MenuInput.DEFAULT_KEYS
 const DEFAULT_PAD := MenuInput.DEFAULT_PAD
 const BASE_KEYS := MenuInput.BASE_KEYS
@@ -150,7 +150,7 @@ func open_cheats() -> void:
 
 
 func _return_launcher_now() -> void:
-	get_tree().change_scene_to_file("res://heji/launcher.tscn")
+	preload("res://heji/return_launcher.gd").go(get_tree())
 
 
 func confirm_return_launcher() -> void:
@@ -1130,7 +1130,7 @@ func open_settings(from_title := false):
 	if from_title:
 		start(true)
 	# 标题页可预选难度。读档时只有确认成功才切换到存档的难度。
-	var groups: Array = [0, 1, 3, CONFIG_DIFFICULTY] if from_title else range(CONFIG_ROWS.size())
+	var groups: Array = [0, 1, 2, CONFIG_DIFFICULTY] if from_title else range(CONFIG_ROWS.size())
 	var names := groups.map(func(i): return CONFIG_ROWS[i])
 	go("config", "游戏设置" if from_title else "设置", names, func(i): settings(groups[i]), {"groups": groups})
 
@@ -1151,14 +1151,14 @@ func settings(index: int):
 	if index == CONFIG_DIFFICULTY:
 		go("difficulty", CONFIG_ROWS[index], Battle.Difficulty.NAMES, _confirm_difficulty, {}, fight.difficulty)
 		return
-	if index == 5:
+	if index == 4:
 		pages.clear()
 		ui.title()
 		return
-	if index == 3:
+	if index == 2:
 		go("mapping", "按键映射", KEY_NAMES + ["恢复默认"], begin_bind)
 		return
-	var options: Array = [Options.GENERAL, DISPLAY_OPTIONS, Options.GAMEPLAY][index]
+	var options: Array = [Options.GENERAL, DISPLAY_OPTIONS][index]
 	go("settings", CONFIG_ROWS[index], options, func(k): adjust(k, 1))
 
 

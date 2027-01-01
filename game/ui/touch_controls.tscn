@@ -10,6 +10,12 @@ font_color = Color(1, 0.93, 0.77, 1)
 outline_size = 7
 outline_color = Color(0.08, 0.055, 0.045, 0.86)
 
+[sub_resource type="LabelSettings" id="legend_plus"]
+font_size = 72
+font_color = Color(1, 0.93, 0.77, 1)
+outline_size = 7
+outline_color = Color(0.08, 0.055, 0.045, 0.86)
+
 [node name="TouchControls" type="CanvasLayer"]
 layer = 32
 visible = false
@@ -70,5 +76,43 @@ grow_horizontal = 2
 grow_vertical = 2
 text = "B"
 label_settings = SubResource("legend")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ConfirmPlus" type="Control" parent="."]
+offset_left = 2193.0
+offset_top = 374.0
+offset_right = 2385.0
+offset_bottom = 566.0
+script = ExtResource("ornament")
+
+[node name="Legend" type="Label" parent="ConfirmPlus"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "A+"
+label_settings = SubResource("legend_plus")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CancelPlus" type="Control" parent="."]
+offset_left = 2015.0
+offset_top = 528.0
+offset_right = 2207.0
+offset_bottom = 720.0
+script = ExtResource("ornament")
+
+[node name="Legend" type="Label" parent="CancelPlus"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "B+"
+label_settings = SubResource("legend_plus")
 horizontal_alignment = 1
 vertical_alignment = 1

@@ -8,9 +8,12 @@ const TouchStyle = preload("res://game/ui/field_options.gd").TouchStyle
 const Geometry = preload("res://game/ui/touch_layout.gd")
 const LayoutEditor = preload("res://game/ui/touch_layout_editor.gd")
 enum Layout { FIELD, MENU, BATTLE, ATTRACT }
-const KEYS := [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_ENTER, KEY_X]
+const KEYS := [KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_ENTER, KEY_X, KEY_ENTER, KEY_X]
 const A := 4
 const B := 5
+const A_PLUS := 6
+const B_PLUS := 7
+const TURBO_INTERVAL := 0.05
 const NONE := -1
 const BACK := -3
 const DESIGN := Geometry.DESIGN
@@ -31,6 +34,7 @@ var layout := Layout.FIELD
 var _setting_finger := NONE
 var _setting_start := Vector2.ZERO
 var _repeat := 0.0
+var _turbo := {A_PLUS: 0.0, B_PLUS: 0.0}
 @onready var _pad: TouchOrnament = $DirectionPad
 @onready var _keys: Array[Control] = [
 	$DirectionPad/Up,
@@ -39,6 +43,8 @@ var _repeat := 0.0
 	$DirectionPad/Left,
 	$Confirm,
 	$Cancel,
+	$ConfirmPlus,
+	$CancelPlus,
 ]
 var _fingers: Dictionary[int, int] = {}
 var _down := 0
@@ -110,6 +116,8 @@ func _place_controls(cache: bool) -> void:
 	_place(_pad, 0, cache)
 	_place($Confirm, slot_for(A), cache)
 	_place($Cancel, slot_for(B), cache)
+	_place_plus($ConfirmPlus, $Confirm, slot_for(A), cache)
+	_place_plus($CancelPlus, $Cancel, slot_for(B), cache)
 	if editor:
 		editor.queue_redraw()
 
@@ -122,6 +130,14 @@ func _place(node: Control, slot: int, cache: bool) -> void:
 		node.cache_border()
 
 
+# A+/B+ 样子和 A/B 一模一样，紧贴在正上方。
+func _place_plus(node: Control, base: Control, slot: int, cache: bool) -> void:
+	node.scale = base.scale
+	node.position = base.position + Vector2(0, -base.size.y * base.scale.y)
+	if cache and Geometry.phone_view() and node is TouchOrnament:
+		node.cache_border()
+
+
 func edit_layout(field) -> void:
 	if editor:
 		return
@@ -130,6 +146,8 @@ func edit_layout(field) -> void:
 	field.hide()
 	visible = true
 	_pad.cross = field._last_touch_style == TouchStyle.CROSS
+	$ConfirmPlus.hide()
+	$CancelPlus.hide()
 	editor = LayoutEditor.new()
 	editor.setup(field, geometry)
 	editor.changed.connect(_place_controls)
@@ -147,6 +165,8 @@ func _finish_edit(save: bool) -> void:
 	editor.hide()
 	editor.queue_free()
 	editor = null
+	$ConfirmPlus.show()
+	$CancelPlus.show()
 	field.show()
 	field.ui.refresh_touch()
 	_layout()
@@ -174,8 +194,9 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 		if absf(offset.x) > absf(offset.y):
 			return 1 if offset.x > 0.0 else 3
 		return 2 if offset.y > 0.0 else 0
-	for button in [A, B]:
-		var distance := point.distance_to(_center(_keys[button])) / geometry.units[slot_for(button)]
+	for button in [A_PLUS, B_PLUS, A, B]:
+		var base := A if button in [A, A_PLUS] else B
+		var distance := point.distance_to(_center(_keys[button])) / geometry.units[slot_for(base)]
 		if distance <= KEY_REACH:
 			return button
 	return NONE
@@ -270,6 +291,9 @@ func _change(id: int, key: int) -> void:
 		_pulse &= ~15
 		_pulse |= 1 << key
 		set_process(true)
+	if key >= A_PLUS:
+		_turbo[key] = TURBO_INTERVAL
+		set_process(true)
 	_sync()
 
 
@@ -300,6 +324,8 @@ func _set_opacity(opacity: float) -> void:
 		_pad.cache_border()
 	_update_key_color(A)
 	_update_key_color(B)
+	_update_key_color(A_PLUS)
+	_update_key_color(B_PLUS)
 
 
 func _update_key_color(i: int) -> void:
@@ -341,7 +367,13 @@ func held(index: int) -> bool:
 func _process(delta: float) -> void:
 	_pulse = 0
 	_sync()
-	if not (_down & 15):
+	for button in [A_PLUS, B_PLUS]:
+		if _down & (1 << button):
+			_turbo[button] -= delta
+			if _turbo[button] <= 0.0:
+				_turbo[button] = TURBO_INTERVAL
+				key_pressed.emit(KEYS[button], false)
+	if not (_down & 15) and not (_down & (1 << A_PLUS)) and not (_down & (1 << B_PLUS)):
 		set_process(false)
 		return
 	if layout != Layout.FIELD:
@@ -360,7 +392,7 @@ func _clear(keep_confirm := false) -> void:
 	if keep_confirm:
 		# 进入或退出对话时手指可能还在 A 上。保留实际触点，不能重新发出确认。
 		for id in _fingers.keys():
-			if _fingers[id] != A:
+			if not _fingers[id] in [A, A_PLUS]:
 				_fingers.erase(id)
 	else:
 		_fingers.clear()

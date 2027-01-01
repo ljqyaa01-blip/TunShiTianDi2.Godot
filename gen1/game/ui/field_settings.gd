@@ -77,7 +77,6 @@ static func show(app, selection := 0) -> void:
 	var entries := [
 		Link.new("常用设置", common, _show_common.bind(app)),
 		Link.new("画面设置", display, _show_display.bind(app)),
-		Link.new("游戏辅助", "遇敌、经验、金钱、兵粮、穿墙", _show_assists.bind(app)),
 		Link.new("按键映射", mapping, _show_mapping.bind(app)),
 		Link.new("返回标题界面", "未保存的进度会丢失", GameOpening.return_from_field.bind(app)),
 	]

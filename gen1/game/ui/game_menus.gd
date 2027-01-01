@@ -252,7 +252,7 @@ static func _return_launcher_now(app) -> void:
 	if app.audio_player != null:
 		app.audio_player.stop_music()
 	Engine.max_fps = 60
-	app.get_tree().change_scene_to_file("res://heji/launcher.tscn")
+	preload("res://heji/return_launcher.gd").go(app.get_tree())
 
 
 static func confirm_return_launcher(app) -> void:

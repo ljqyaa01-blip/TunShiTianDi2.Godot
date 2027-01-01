@@ -71,18 +71,18 @@ func _build() -> void:
 	petals.set_anchors_preset(Control.PRESET_FULL_RECT)
 	petals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(petals)
-	var title := _label("吞食天地合集", 64, GOLD_LIGHT)
-	title.position = Vector2(0, 24)
-	title.size = Vector2(1280, 90)
+	var title := _label("吞食天地合集", 54, GOLD_LIGHT)
+	title.position = Vector2(0, 10)
+	title.size = Vector2(1280, 72)
 	add_child(title)
 	var line := ColorRect.new()
 	line.color = GOLD
-	line.position = Vector2(340, 122)
+	line.position = Vector2(340, 86)
 	line.size = Vector2(600, 3)
 	add_child(line)
 	var cheat := Button.new()
 	cheat.text = "金手指"
-	cheat.position = Vector2(1090, 34)
+	cheat.position = Vector2(1090, 16)
 	cheat.size = Vector2(150, 56)
 	cheat.add_theme_font_override("font", _font)
 	cheat.add_theme_font_size_override("font_size", 30)
@@ -93,19 +93,18 @@ func _build() -> void:
 	cheat.pressed.connect(_open_cheats)
 	_cheat_btn = cheat
 	add_child(cheat)
-	_cards.append(_card(90, "res://heji/gen1_logo.png", "吞食天地 第一代", "八章战役", 0))
-	_cards.append(_card(670, "res://heji/gen2_logo.png", "吞食天地2 诸葛孔明传",
-			"六章主线 + 通关后伐吴", 1))
-	var hint := _label("点卡片进入游戏 · 摇杆也能选", 28, DIM)
-	hint.position = Vector2(0, 640)
+	_cards.append(_card(215, "res://heji/gen1_cover.png", 0))
+	_cards.append(_card(665, "res://heji/gen2_cover.png", 1))
+	var hint := _label("点卡片进入游戏 · 摇杆也能选", 26, DIM)
+	hint.position = Vector2(0, 672)
 	hint.size = Vector2(1280, 44)
 	add_child(hint)
 
 
-func _card(x: float, logo_path: String, title: String, sub: String, index: int) -> Button:
+func _card(x: float, cover_path: String, index: int) -> Button:
 	var card := Button.new()
-	card.position = Vector2(x, 150)
-	card.size = Vector2(520, 440)
+	card.position = Vector2(x, 104)
+	card.size = Vector2(400, 556)
 	card.focus_mode = Control.FOCUS_NONE
 	card.clip_contents = true
 	card.pressed.connect(_enter.bind(index))
@@ -113,23 +112,15 @@ func _card(x: float, logo_path: String, title: String, sub: String, index: int) 
 		_sel = index
 		_highlight())
 	add_child(card)
-	var logo := TextureRect.new()
-	logo.texture = load(logo_path)
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	logo.position = Vector2(20, 40)
-	logo.size = Vector2(480, 240)
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(logo)
-	var name := _label(title, 40)
-	name.position = Vector2(0, 310)
-	name.size = Vector2(520, 56)
-	card.add_child(name)
-	var sub_l := _label(sub, 28, DIM)
-	sub_l.position = Vector2(0, 372)
-	sub_l.size = Vector2(520, 42)
-	card.add_child(sub_l)
+	var cover := TextureRect.new()
+	cover.texture = load(cover_path)
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	cover.position = Vector2(14, 14)
+	cover.size = Vector2(372, 528)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(cover)
 	return card
 
 

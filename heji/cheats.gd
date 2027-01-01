@@ -19,6 +19,8 @@ const DEFAULTS := {
 }
 
 static var _cfg: ConfigFile = null
+## 金手指/确认框打开时为 true：游戏本体先不吃输入，音乐和画面照常跑。
+static var overlay_open := false
 
 
 static func _load() -> ConfigFile:

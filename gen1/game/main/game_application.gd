@@ -257,6 +257,10 @@ func _field_motion_delta(delta: float) -> float:
 func update() -> void:
 	if fatal_error != null or database == null:
 		return
+	if preload("res://heji/cheats.gd").overlay_open:
+		# 金手指/确认框开着：游戏本体不吃输入，音乐由 late_update 照常推进。
+		GameLuoGate.sample_field_buttons(self, dialogue_input_filter)
+		return
 	var source_buttons: int = GameLuoGate.sample_field_buttons(self, dialogue_input_filter)
 	GameBohaiBridgePass.sample_original_bohai_bridge_buttons(self, source_buttons)
 	GameGuanZhangDeparture.sample_original_guan_zhang_buttons(self)
