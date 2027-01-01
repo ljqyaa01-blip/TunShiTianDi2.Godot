@@ -27,7 +27,7 @@ jobs:
   build-ios:
     # macos-26 (Apple Silicon) ships Xcode 26.x by default, matching the
     # Godot 4.8-stable era. Do not use macos-latest: it moves over time.
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - name: Checkout
