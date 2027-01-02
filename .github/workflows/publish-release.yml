@@ -1,4 +1,4 @@
-name: Publish test release
+name: Publish release
 
 on:
   workflow_dispatch:
@@ -9,11 +9,11 @@ on:
       tag:
         description: "Release tag"
         required: true
-        default: "v1.2.2-test"
+        default: "v1.3"
       title:
         description: "Release title"
         required: true
-        default: "吞食天地合集 1.2.2 测试版"
+        default: "吞食天地合集 1.3 正式版"
 
 permissions:
   contents: write
@@ -30,32 +30,44 @@ jobs:
           set -euo pipefail
           gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" --name TunShiTianDi-HeJi-ios-unsigned --dir artifact
           ls -la artifact
-      - name: Create prerelease with IPA
+      - name: Create release with IPA
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cat > notes.md <<'EOF'
-          # ⚠️ 测试版，还未经过充分测试
+          # 吞食天地合集 1.3 正式版
 
-          这是 1.2.2 测试版，可能有问题。装之前请先备份好存档。
+          把《吞食天地》第一代和《吞食天地2诸葛孔明传》合进同一个苹果手机安装包，打开先选玩哪一代。支持 iPhone 和 iPad，横屏游玩。
 
-          ## 这次改了什么
+          ## 引用来源
 
-          1. 修好「返回选游戏」：以前点了会直接退出游戏，现在两代都能正常回到选游戏画面。
-          2. 金手指页面重做：页面变大，跟游戏内菜单一样大；打开时音乐不停、游戏不暂停；摇杆、确定键、取消键、手指点都能用。
-          3. 作者原有的「游戏辅助」已删掉，它的功能金手指里都有，只留金手指一个入口。
-          4. 新增连发按键 A+ 和 B+：样子跟 A、B 一样，放在 A、B 正上方紧贴着，按住连发。
-          5. 选游戏封面换新：一代、二代各一张新封面。
+          本项目引用了林克斯的两个开源同人项目：
+
+          - 《吞食天地》HD-2D 第一代：https://github.com/Quantum-Links/TunShiTianDi.Godot
+          - 《吞食天地2诸葛孔明传》HD-2D：https://github.com/Quantum-Links/TunShiTianDi2.Godot
+
+          代码为宽松许可（0BSD），素材、原作、音乐、字库等权利归各自权利人。感谢原作者林克斯。
+
+          ## 我们的改动
+
+          - 第一代和第二代合并进同一个安装包，打开是选游戏画面：左右两张大卡片，手指直接点就能进，用虚拟摇杆选也可以；菜单里有「返回选游戏」，确认后回到选游戏画面换另一代，不用关软件重开。
+          - 沿用第二代的软件身份，覆盖安装后第二代原来的存档还在；两代存档各存各的，互不影响；换了新的合集图标。
+          - 第一代统一清晰度显示，借用第二代的光影特效，菜单和按键换成第二代的皮肤样子。
+          - 金手指共 12 项（金钱 +99999、兵粮不消耗、经验/金钱/兵粮倍率 ×1/×3/×6/×9、全队恢复、一击必杀、计策无限用、关随机遇敌、穿墙、遇敌率调节、行军加速），两代共用，设置会保存；第二代没有兵粮系统，面板里藏了兵粮那两行。
+          - 1.2.2 的五条修复都在这一版里：修好「返回选游戏」会直接退出游戏的问题；金手指页面按原版界面字体重做、放大到跟游戏菜单一样大，打开时音乐不停、游戏不暂停，虚拟摇杆和确定/取消键都能用；两代设置里的「游戏辅助」已删掉，它里面的功能金手指里都有，只留金手指一个入口；新增 A+、B+ 两个连发按键，样子和 A、B 一模一样，紧贴在 A、B 正上方，按住连发；选游戏封面换成按原版人物头像重绘的新封面。
 
           ## 怎么装
 
-          下载下面的 `TunShiTianDi-HeJi-1.2.2-unsigned.ipa`，用自己的签名工具签名后安装。沿用第二代的身份，旧存档保留。
+          下载下面的 `TunShiTianDi-HeJi-1.3-unsigned.ipa`。安装包是未签名的，需要用自己的签名工具签名后，装到苹果手机或平板上。装之前建议先备份好存档。
+
+          ## 权利说明
+
+          游戏代码按原作者的许可使用；图片、音乐、字库等素材的权利归各自的原权利人。这个合集免费提供，请不要收费倒卖。
           EOF
           IPA=$(ls artifact/*.ipa)
           echo "IPA: $IPA"
           gh release create "${{ inputs.tag }}" "$IPA" \
             --repo "${{ github.repository }}" \
             --title "${{ inputs.title }}" \
-            --notes-file notes.md \
-            --prerelease
+            --notes-file notes.md
