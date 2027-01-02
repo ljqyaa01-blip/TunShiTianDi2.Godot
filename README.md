@@ -1,6 +1,6 @@
 # 《吞食天地合集》iOS 自签版
 
-把《吞食天地》第一代和《吞食天地2诸葛孔明传》合进同一个苹果手机安装包，打开先选玩哪一代。当前版本 1.3 正式版已发布。下载去[发布页](https://github.com/ljqyaa01-blip/TunShiTianDi2.Godot/releases/tag/v1.3)。
+把《吞食天地》第一代和《吞食天地2诸葛孔明传》合进同一个苹果手机安装包，打开先选玩哪一代。当前版本 1.3 正式版已发布。下载去[发布页](https://github.com/ljqyaa01-blip/TunShiTianDi-HeJi/releases/tag/v1.3)。
 
 ## 引用来源
 
@@ -61,7 +61,7 @@
 
 ## 怎么装
 
-去[发布页](https://github.com/ljqyaa01-blip/TunShiTianDi2.Godot/releases/tag/v1.3)下载 `TunShiTianDi-HeJi-1.3-unsigned.ipa`。安装包是未签名的，需要自己签名后装到苹果手机或平板上（自签工具任选）。
+去[发布页](https://github.com/ljqyaa01-blip/TunShiTianDi-HeJi/releases/tag/v1.3)下载 `TunShiTianDi-HeJi-1.3-unsigned.ipa`。安装包是未签名的，需要自己签名后装到苹果手机或平板上（自签工具任选）。
 
 
 ## 权利说明
